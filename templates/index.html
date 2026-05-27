@@ -824,7 +824,12 @@ function showStep(n) {
   window.scrollTo({top: 0, behavior: 'smooth'});
 }
 
-function prevStep(from) { showStep(from - 1); }
+function prevStep(from) {
+  showStep(from - 1);
+  // Re-render options when navigating back so selections stay visible
+  if (from === 4) renderLikelihoodOptions();
+  if (from === 5) renderConsequenceOptions();
+}
 
 function nextStep(from) {
   if (!validateStep(from)) return;
@@ -884,8 +889,6 @@ function selectLikelihood(l, el) {
   formData.likelihood = l;
   document.querySelectorAll('#likelihood-options .rating-opt').forEach(e => e.classList.remove('selected'));
   el.classList.add('selected');
-  el.querySelector('.rating-num').style.background = 'var(--blue)';
-  el.querySelector('.rating-num').style.color = '#fff';
 }
 
 // ────────────────────────────────────────────────
@@ -974,7 +977,7 @@ function buildSummary() {
   // Risk matrix visual
   let matrixHTML = '';
   for (let row = 5; row >= 1; row--) {
-    matrixHTML += `<div class="rm-label">${row}</div>`;
+    matrixHTML += `<div class="rm-label" style="font-weight:700">${row}</div>`;
     for (let col = 1; col <= 5; col++) {
       const s = row * col;
       const mb = matrixBg(s);
@@ -982,9 +985,9 @@ function buildSummary() {
       matrixHTML += `<div class="rm-cell ${hl}" style="background:${mb.bg};color:${mb.color}">${s}</div>`;
     }
   }
-  matrixHTML += `<div class="rm-label" style="grid-column:1/7;padding-top:.25rem;font-size:.65rem;text-align:left;padding-left:44px">`;
-  for (let i = 1; i <= 5; i++) matrixHTML += `<span style="display:inline-block;text-align:center;width:calc((100% - 44px)/5)">${i}</span>`;
-  matrixHTML += `</div>`;
+  // x-axis: proper grid cells
+  matrixHTML += '<div class="rm-label"></div>';
+  for (let i = 1; i <= 5; i++) matrixHTML += `<div class="rm-label" style="font-weight:700">${i}</div>`;
   $('score-matrix').innerHTML = matrixHTML;
 
   // Action recommendation
