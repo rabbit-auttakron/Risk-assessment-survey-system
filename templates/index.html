@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ระบบประเมินความเสี่ยง</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --blue:#1d4ed8;--blue-dark:#1e3a8a;--blue-light:#eff6ff;
+  --bg:#f1f5f9;--card:#fff;--text:#0f172a;--muted:#64748b;--border:#e2e8f0;
+  --r:12px;--sh:0 1px 3px rgba(0,0,0,.1),0 1px 2px rgba(0,0,0,.06);
+  --very-high:#dc2626;--very-high-bg:#fef2f2;
+  --high:#c2410c;--high-bg:#fff7ed;
+  --medium:#a16207;--medium-bg:#fefce8;
+  --low:#15803d;--low-bg:#f0fdf4;
+  --very-low:#166534;--very-low-bg:#dcfce7;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.65}
+a{color:var(--blue);text-decoration:none}
+
+/* ── Header ── */
+.site-header{background:linear-gradient(135deg,#1e3a8a 0%,#1d4ed8 100%);color:#fff;padding:1rem 1.5rem}
+.header-inner{max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:1rem}
+.header-icon{font-size:2rem;line-height:1}
+.header-title{font-size:1.25rem;font-weight:800;letter-spacing:.01em}
+.header-sub{font-size:.8rem;opacity:.8;margin-top:.1rem}
+
+/* ── Nav ── */
+.main-nav{background:#fff;border-bottom:2px solid var(--border);position:sticky;top:0;z-index:50}
+.nav-inner{max-width:1200px;margin:0 auto;display:flex}
+.nav-btn{flex:none;padding:.875rem 1.5rem;border:none;background:none;cursor:pointer;
+  font-family:'Sarabun',sans-serif;font-size:.9rem;font-weight:600;color:var(--muted);
+  border-bottom:3px solid transparent;margin-bottom:-2px;transition:all .2s}
+.nav-btn:hover{color:var(--text);background:#f8fafc}
+.nav-btn.active{color:var(--blue);border-bottom-color:var(--blue)}
+
+/* ── Layout ── */
+.view{display:none}
+.view.active{display:block}
+.container{max-width:900px;margin:0 auto;padding:1.5rem}
+.container-wide{max-width:1200px;margin:0 auto;padding:1.5rem}
+
+/* ── Card ── */
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:1.5rem;margin-bottom:1.25rem}
+.card-title{font-size:1.05rem;font-weight:700;color:var(--text);margin-bottom:1rem;
+  padding-bottom:.75rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.5rem}
+.card-subtitle{font-size:.85rem;color:var(--muted);margin-top:.25rem;font-weight:400}
+
+/* ── Form ── */
+.form-row{display:grid;gap:1rem;margin-bottom:1rem}
+.form-row.cols-2{grid-template-columns:1fr 1fr}
+.form-row.cols-3{grid-template-columns:1fr 1fr 1fr}
+.form-group{display:flex;flex-direction:column;gap:.35rem}
+.form-label{font-size:.85rem;font-weight:600;color:#334155}
+.form-label .req{color:#dc2626}
+.form-input,.form-select,.form-textarea{
+  width:100%;padding:.6rem .85rem;border:1.5px solid var(--border);border-radius:8px;
+  font-family:'Sarabun',sans-serif;font-size:.9rem;color:var(--text);background:#fff;transition:border .2s}
+.form-input:focus,.form-select:focus,.form-textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,78,216,.12)}
+.form-textarea{resize:vertical;min-height:80px}
+.form-hint{font-size:.78rem;color:var(--muted)}
+
+/* ── Risk Type Cards ── */
+.rtype-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.875rem}
+.rtype-card{border:2px solid var(--border);border-radius:var(--r);padding:1.25rem;
+  cursor:pointer;transition:all .2s;text-align:center}
+.rtype-card:hover{border-color:#93c5fd;background:#f8fafc}
+.rtype-card.selected{border-color:var(--blue);background:var(--blue-light)}
+.rtype-card .icon{font-size:2rem;margin-bottom:.5rem}
+.rtype-card .name{font-weight:700;font-size:.9rem}
+.rtype-card .desc{font-size:.75rem;color:var(--muted);margin-top:.25rem}
+
+/* ── Step progress ── */
+.step-progress{display:flex;margin-bottom:1.5rem;border-radius:10px;overflow:hidden}
+.step-pip{flex:1;padding:.625rem .5rem;text-align:center;font-size:.75rem;font-weight:600;
+  background:#e2e8f0;color:var(--muted);transition:all .3s;position:relative}
+.step-pip.done{background:#16a34a;color:#fff}
+.step-pip.active{background:var(--blue);color:#fff}
+.step-pip+.step-pip::before{content:'';position:absolute;left:0;top:0;bottom:0;width:1px;background:#fff}
+
+/* ── Step panels ── */
+.step-panel{display:none}
+.step-panel.active{display:block}
+
+/* ── Rating options (Likelihood / Consequence) ── */
+.rating-list{display:flex;flex-direction:column;gap:.6rem}
+.rating-opt{
+  border:2px solid var(--border);border-radius:10px;padding:.875rem 1rem;
+  cursor:pointer;display:flex;align-items:flex-start;gap:.875rem;transition:all .2s}
+.rating-opt:hover{border-color:#93c5fd;background:#f8fafc}
+.rating-opt.selected{border-color:var(--blue);background:var(--blue-light)}
+.rating-num{width:2rem;height:2rem;border-radius:50%;background:#e2e8f0;
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.95rem;flex-shrink:0}
+.rating-opt.selected .rating-num{background:var(--blue);color:#fff}
+.rating-body{flex:1}
+.rating-label{font-weight:700;font-size:.875rem}
+.rating-desc{font-size:.8rem;color:var(--muted);margin-top:.125rem}
+.rating-freq{font-size:.78rem;color:var(--blue);margin-top:.125rem;font-weight:500}
+
+/* ── Consequence dimension table ── */
+.dim-table-wrap{overflow-x:auto;margin-bottom:1rem;border-radius:8px;border:1px solid var(--border)}
+.dim-table{width:100%;border-collapse:collapse;font-size:.78rem}
+.dim-table th{background:#1e3a8a;color:#fff;padding:.5rem .75rem;text-align:center;white-space:nowrap}
+.dim-table th:first-child{width:100px}
+.dim-table td{padding:.45rem .75rem;border:1px solid var(--border);vertical-align:top}
+.dim-table tr:nth-child(even) td{background:#f8fafc}
+.dim-table .lv-cell{font-weight:800;text-align:center;white-space:nowrap}
+.lv-5{color:#dc2626} .lv-4{color:#c2410c} .lv-3{color:#a16207} .lv-2{color:#15803d} .lv-1{color:#166534}
+
+/* ── Score display ── */
+.score-card{text-align:center;padding:2rem 1.5rem;border-radius:var(--r);border:2px solid;margin:1rem 0}
+.score-num{font-size:3.5rem;font-weight:900;line-height:1}
+.score-label{font-size:1.1rem;font-weight:700;margin-top:.5rem}
+.score-action{font-size:.875rem;margin-top:.625rem;opacity:.85}
+.score-formula{font-size:.8rem;color:var(--muted);margin-top:.375rem}
+
+/* ── Risk Matrix (heat map) ── */
+.risk-matrix-wrap{background:#fff;border-radius:var(--r);padding:1.25rem}
+.risk-matrix-title{font-weight:700;text-align:center;margin-bottom:.75rem;font-size:.9rem}
+.risk-matrix{display:grid;grid-template-columns:44px repeat(5,1fr);gap:3px}
+.rm-cell{border-radius:6px;display:flex;align-items:center;justify-content:center;
+  font-size:.72rem;font-weight:700;aspect-ratio:1;cursor:default}
+.rm-label{display:flex;align-items:center;justify-content:center;font-size:.68rem;color:var(--muted);font-weight:500}
+.rm-cell.highlight{outline:3px solid #0f172a;outline-offset:1px;z-index:1;position:relative}
+.rm-cell.rm-score-1,.rm-cell.rm-score-2{background:#bbf7d0;color:#166534}
+.rm-cell.rm-score-3,.rm-cell.rm-score-4{background:#86efac;color:#15803d}
+.rm-cell.rm-score-5,.rm-cell.rm-score-6,.rm-cell.rm-score-8{background:#fde047;color:#854d0e}
+.rm-cell.rm-score-9{background:#fde047;color:#854d0e}
+.rm-cell.rm-score-10,.rm-cell.rm-score-12,.rm-cell.rm-score-15,.rm-cell.rm-score-16{background:#fb923c;color:#7c2d12}
+.rm-cell.rm-score-20,.rm-cell.rm-score-25{background:#f87171;color:#7f1d1d}
+.rm-cell.rm-score-17,.rm-cell.rm-score-18,.rm-cell.rm-score-21,.rm-cell.rm-score-24{background:#f87171;color:#7f1d1d}
+.rm-axis-label{font-size:.68rem;color:var(--muted);text-align:center;margin-top:.375rem}
+
+/* ── Stat cards ── */
+.stat-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:.875rem;margin-bottom:1.5rem}
+.stat-card{background:#fff;border-radius:var(--r);padding:1.1rem;text-align:center;box-shadow:var(--sh);border-top:4px solid}
+.stat-num{font-size:2rem;font-weight:900;line-height:1}
+.stat-label{font-size:.75rem;color:var(--muted);margin-top:.25rem;font-weight:600}
+.stat-card.all{border-color:var(--blue)} .stat-card.all .stat-num{color:var(--blue)}
+.stat-card.vh{border-color:var(--very-high)} .stat-card.vh .stat-num{color:var(--very-high)}
+.stat-card.hi{border-color:var(--high)} .stat-card.hi .stat-num{color:var(--high)}
+.stat-card.md{border-color:var(--medium)} .stat-card.md .stat-num{color:var(--medium)}
+.stat-card.lo{border-color:var(--low)} .stat-card.lo .stat-num{color:var(--low)}
+
+/* ── Charts ── */
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;margin-bottom:1.25rem}
+.chart-box{background:#fff;border-radius:var(--r);padding:1.25rem;box-shadow:var(--sh)}
+.chart-title{font-weight:700;font-size:.875rem;margin-bottom:.875rem;color:var(--text)}
+.chart-wrap{position:relative;height:240px}
+
+/* ── Admin heat map ── */
+.admin-heatmap{background:#fff;border-radius:var(--r);padding:1.25rem;box-shadow:var(--sh)}
+.heatmap-grid{display:grid;grid-template-columns:44px repeat(5,1fr);gap:3px;max-width:380px}
+.hm-cell{border-radius:6px;aspect-ratio:1;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;font-size:.7rem;font-weight:700}
+.hm-cnt{font-size:1rem;font-weight:800;line-height:1}
+.hm-score{font-size:.65rem;opacity:.75}
+
+/* ── Table ── */
+.table-wrap{overflow-x:auto;border-radius:8px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:.82rem}
+thead th{background:#f8fafc;padding:.625rem .875rem;text-align:left;font-weight:700;
+  color:#475569;border-bottom:2px solid var(--border);white-space:nowrap}
+tbody td{padding:.625rem .875rem;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+tbody tr:hover td{background:#f8fafc}
+tbody tr:last-child td{border-bottom:none}
+.empty-row td{text-align:center;color:var(--muted);padding:2rem}
+
+/* ── Badges ── */
+.badge{display:inline-flex;align-items:center;padding:.2rem .65rem;border-radius:999px;
+  font-size:.75rem;font-weight:700;white-space:nowrap}
+.badge-very-high{background:var(--very-high-bg);color:var(--very-high)}
+.badge-high{background:var(--high-bg);color:var(--high)}
+.badge-medium{background:var(--medium-bg);color:var(--medium)}
+.badge-low{background:var(--low-bg);color:var(--low)}
+.badge-very-low{background:var(--very-low-bg);color:var(--very-low)}
+.badge-type{background:#e0e7ff;color:#3730a3}
+
+/* ── Buttons ── */
+.btn{display:inline-flex;align-items:center;gap:.4rem;padding:.6rem 1.25rem;border-radius:8px;
+  border:none;cursor:pointer;font-family:'Sarabun',sans-serif;font-size:.875rem;font-weight:600;
+  transition:all .2s;text-decoration:none}
+.btn-primary{background:var(--blue);color:#fff} .btn-primary:hover{background:var(--blue-dark)}
+.btn-success{background:#16a34a;color:#fff} .btn-success:hover{background:#15803d}
+.btn-danger{background:#dc2626;color:#fff} .btn-danger:hover{background:#b91c1c}
+.btn-outline{background:#fff;border:1.5px solid var(--border);color:#334155} .btn-outline:hover{background:#f8fafc}
+.btn-sm{padding:.35rem .75rem;font-size:.78rem;border-radius:6px}
+.btn-ghost{background:none;border:none;color:var(--muted);cursor:pointer;padding:.35rem .6rem;font-size:.8rem;border-radius:6px} .btn-ghost:hover{background:#fee2e2;color:#dc2626}
+
+/* ── Filter bar ── */
+.filter-bar{display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem}
+.filter-bar select,.filter-bar input{padding:.5rem .75rem;border:1.5px solid var(--border);
+  border-radius:8px;font-family:'Sarabun',sans-serif;font-size:.82rem;background:#fff}
+
+/* ── Alert ── */
+.alert{padding:.75rem 1rem;border-radius:8px;font-size:.875rem;border-left:4px solid;margin-bottom:1rem}
+.alert-info{background:#eff6ff;color:#1d4ed8;border-color:#2563eb}
+.alert-warning{background:#fffbeb;color:#92400e;border-color:#f59e0b}
+.alert-danger{background:#fef2f2;color:#991b1b;border-color:#dc2626}
+.alert-success{background:#f0fdf4;color:#166534;border-color:#22c55e}
+
+/* ── Navigation buttons (form) ── */
+.form-nav{display:flex;justify-content:space-between;align-items:center;margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--border)}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:#1e293b;color:#fff;
+  padding:.75rem 1.25rem;border-radius:10px;font-size:.875rem;opacity:0;
+  transform:translateY(8px);transition:all .3s;z-index:999;max-width:300px}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.success{background:#15803d}
+.toast.error{background:#b91c1c}
+
+/* ── Password gate ── */
+.gate-wrap{max-width:400px;margin:4rem auto;text-align:center}
+.gate-icon{font-size:3rem;margin-bottom:1rem}
+.gate-title{font-size:1.25rem;font-weight:700;margin-bottom:.5rem}
+.gate-sub{color:var(--muted);font-size:.875rem;margin-bottom:1.5rem}
+
+/* ── Responsive ── */
+@media(max-width:768px){
+  .form-row.cols-2,.form-row.cols-3{grid-template-columns:1fr}
+  .rtype-grid{grid-template-columns:1fr}
+  .stat-grid{grid-template-columns:repeat(2,1fr)}
+  .chart-grid{grid-template-columns:1fr}
+  .container,.container-wide{padding:1rem}
+  .nav-btn{padding:.75rem 1rem;font-size:.82rem}
+}
+@media print{
+  .main-nav,.form-nav,.btn,.filter-bar{display:none!important}
+  .view{display:block!important}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════ HEADER ═══════════════════ -->
+<header class="site-header">
+  <div class="header-inner">
+    <div class="header-icon">🏭</div>
+    <div>
+      <div class="header-title">ระบบประเมินความเสี่ยงองค์กร</div>
+      <div class="header-sub">Risk Assessment System</div>
+    </div>
+  </div>
+</header>
+
+<!-- ═══════════════════ NAV ═══════════════════ -->
+<nav class="main-nav">
+  <div class="nav-inner">
+    <button class="nav-btn active" onclick="showView('survey')" id="nav-survey">📋 แบบฟอร์มประเมินความเสี่ยง</button>
+    <button class="nav-btn" onclick="showView('admin')" id="nav-admin">📊 แดชบอร์ดผู้ดูแลระบบ</button>
+  </div>
+</nav>
+
+<!-- ═══════════════════ SURVEY VIEW ═══════════════════ -->
+<div id="view-survey" class="view active">
+<div class="container">
+
+  <!-- Step Progress -->
+  <div class="step-progress" id="step-progress">
+    <div class="step-pip active" id="pip-1">1. ข้อมูลผู้ประเมิน</div>
+    <div class="step-pip" id="pip-2">2. ข้อมูลความเสี่ยง</div>
+    <div class="step-pip" id="pip-3">3. โอกาส</div>
+    <div class="step-pip" id="pip-4">4. ความรุนแรง</div>
+    <div class="step-pip" id="pip-5">5. มาตรการ</div>
+    <div class="step-pip" id="pip-6">6. สรุปผล</div>
+  </div>
+
+  <!-- ── STEP 1: Assessor Info + Risk Type ── -->
+  <div class="step-panel active" id="step-1">
+    <div class="card">
+      <div class="card-title">👤 ขั้นที่ 1 — ข้อมูลผู้ประเมินและประเภทความเสี่ยง</div>
+
+      <div class="form-row cols-2">
+        <div class="form-group">
+          <label class="form-label">ชื่อ–สกุลผู้ประเมิน <span class="req">*</span></label>
+          <input class="form-input" id="f-name" placeholder="กรอกชื่อ-สกุล">
+        </div>
+        <div class="form-group">
+          <label class="form-label">วันที่ประเมิน <span class="req">*</span></label>
+          <input class="form-input" id="f-date" type="date">
+        </div>
+      </div>
+
+      <div class="form-row cols-2">
+        <div class="form-group">
+          <label class="form-label">แผนก / หน่วยงาน <span class="req">*</span></label>
+          <select class="form-select" id="f-dept" onchange="onDeptChange()">
+            <option value="">— เลือกแผนก —</option>
+            <option>ฝ่ายผลิต</option>
+            <option>ฝ่ายคุณภาพ</option>
+            <option>ฝ่ายวิศวกรรม</option>
+            <option>ฝ่ายบุคคล</option>
+            <option>ฝ่ายการเงิน</option>
+            <option>ฝ่ายบัญชี</option>
+            <option>ฝ่ายจัดซื้อ</option>
+            <option>ฝ่ายขาย / การตลาด</option>
+            <option>ฝ่าย IT</option>
+            <option>ฝ่ายความปลอดภัย (SHE)</option>
+            <option>ฝ่ายโลจิสติกส์</option>
+            <option>ฝ่ายกฎหมาย</option>
+            <option value="__other__">อื่นๆ (ระบุ)</option>
+          </select>
+        </div>
+        <div class="form-group" id="dept-other-wrap" style="display:none">
+          <label class="form-label">ระบุแผนก/หน่วยงาน <span class="req">*</span></label>
+          <input class="form-input" id="f-dept-other" placeholder="ระบุแผนก">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" style="margin-bottom:.625rem">ประเภทความเสี่ยงที่ต้องการประเมิน <span class="req">*</span></label>
+        <div class="rtype-grid">
+          <div class="rtype-card" onclick="selectRiskType('business',this)">
+            <div class="icon">📈</div>
+            <div class="name">ความเสี่ยงทางธุรกิจ</div>
+            <div class="desc">กำไร / รายได้ / การผลิต / ลูกค้า / กฎหมาย</div>
+          </div>
+          <div class="rtype-card" onclick="selectRiskType('she',this)">
+            <div class="icon">⛑️</div>
+            <div class="name">ความเสี่ยงด้าน SHE</div>
+            <div class="desc">ความปลอดภัย / อาชีวอนามัย / สิ่งแวดล้อม</div>
+          </div>
+          <div class="rtype-card" onclick="selectRiskType('fraud',this)">
+            <div class="icon">🔍</div>
+            <div class="name">ความเสี่ยงด้านทุจริต</div>
+            <div class="desc">การทุจริต / การควบคุมภายใน / ชื่อเสียง</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="form-nav">
+      <div></div>
+      <button class="btn btn-primary" onclick="nextStep(1)">ถัดไป →</button>
+    </div>
+  </div>
+
+  <!-- ── STEP 2: Risk Event Info ── -->
+  <div class="step-panel" id="step-2">
+    <div class="card">
+      <div class="card-title">⚠️ ขั้นที่ 2 — ข้อมูลความเสี่ยง</div>
+
+      <div class="form-row cols-2">
+        <div class="form-group">
+          <label class="form-label">พื้นที่ / กระบวนการ <span class="req">*</span></label>
+          <select class="form-select" id="f-area" onchange="onAreaChange()">
+            <option value="">— เลือกพื้นที่ —</option>
+            <option>กระบวนการฉีดพลาสติก</option>
+            <option>กระบวนการพ่นสี / ตกแต่งผิว</option>
+            <option>กระบวนการประกอบ</option>
+            <option>การจัดการวัตถุดิบ</option>
+            <option>การควบคุมคุณภาพ</option>
+            <option>คลังสินค้า / โลจิสติกส์</option>
+            <option>อุปกรณ์ / เครื่องจักร</option>
+            <option>ระบบสาธารณูปโภค (ไฟฟ้า / น้ำ)</option>
+            <option>การจัดการสิ่งแวดล้อม</option>
+            <option>ความปลอดภัยพนักงาน</option>
+            <option>ห่วงโซ่อุปทาน (Supplier)</option>
+            <option>ลูกค้า / ตลาด</option>
+            <option>การเงิน / บัญชี</option>
+            <option>IT / Cybersecurity</option>
+            <option>กฎหมาย / กฎระเบียบ</option>
+            <option>ทรัพยากรบุคคล</option>
+            <option value="__other__">อื่นๆ (ระบุ)</option>
+          </select>
+        </div>
+        <div class="form-group" id="area-other-wrap" style="display:none">
+          <label class="form-label">ระบุพื้นที่/กระบวนการ <span class="req">*</span></label>
+          <input class="form-input" id="f-area-other" placeholder="ระบุพื้นที่">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">ชื่อความเสี่ยง / เหตุการณ์ที่อาจเกิดขึ้น <span class="req">*</span></label>
+        <input class="form-input" id="f-event" placeholder="เช่น เครื่องจักรหยุดทำงานกะทันหัน, สารเคมีรั่วไหล">
+      </div>
+
+      <div class="form-row cols-2">
+        <div class="form-group">
+          <label class="form-label">สาเหตุที่คาดว่าจะทำให้เกิดความเสี่ยง</label>
+          <textarea class="form-textarea" id="f-cause" placeholder="อธิบายสาเหตุหลักหรือปัจจัยกระตุ้น"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">ผลกระทบที่คาดว่าจะเกิดขึ้น</label>
+          <textarea class="form-textarea" id="f-impact" placeholder="อธิบายผลกระทบต่อองค์กร พนักงาน หรือสิ่งแวดล้อม"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="form-nav">
+      <button class="btn btn-outline" onclick="prevStep(2)">← ย้อนกลับ</button>
+      <button class="btn btn-primary" onclick="nextStep(2)">ถัดไป →</button>
+    </div>
+  </div>
+
+  <!-- ── STEP 3: Likelihood ── -->
+  <div class="step-panel" id="step-3">
+    <div class="card">
+      <div class="card-title">📅 ขั้นที่ 3 — ประเมินโอกาส (Likelihood)
+        <span class="card-subtitle">เลือกระดับที่ตรงกับความถี่หรือความน่าจะเป็นของเหตุการณ์</span>
+      </div>
+      <div class="rating-list" id="likelihood-options"><!-- rendered by JS --></div>
+    </div>
+    <div class="form-nav">
+      <button class="btn btn-outline" onclick="prevStep(3)">← ย้อนกลับ</button>
+      <button class="btn btn-primary" onclick="nextStep(3)">ถัดไป →</button>
+    </div>
+  </div>
+
+  <!-- ── STEP 4: Consequence ── -->
+  <div class="step-panel" id="step-4">
+    <div class="card">
+      <div class="card-title">💥 ขั้นที่ 4 — ประเมินความรุนแรง (Consequence)
+        <span class="card-subtitle">ตารางอ้างอิงด้านล่างช่วยพิจารณาตามมิติต่างๆ จากนั้นเลือกระดับรวม 1 ระดับ</span>
+      </div>
+      <!-- reference table -->
+      <div class="dim-table-wrap" id="consequence-ref-table"><!-- rendered by JS --></div>
+      <!-- selection -->
+      <div class="rating-list" id="consequence-options"><!-- rendered by JS --></div>
+    </div>
+    <div class="form-nav">
+      <button class="btn btn-outline" onclick="prevStep(4)">← ย้อนกลับ</button>
+      <button class="btn btn-primary" onclick="nextStep(4)">ถัดไป →</button>
+    </div>
+  </div>
+
+  <!-- ── STEP 5: Controls & Action Plan ── -->
+  <div class="step-panel" id="step-5">
+    <div class="card">
+      <div class="card-title">🛡️ ขั้นที่ 5 — มาตรการควบคุมและแผนการดำเนินงาน</div>
+
+      <div class="form-group">
+        <label class="form-label">มาตรการควบคุมที่มีอยู่ในปัจจุบัน</label>
+        <textarea class="form-textarea" id="f-controls" placeholder="ระบุมาตรการ/ขั้นตอน/ระบบที่มีเพื่อป้องกันหรือลดความเสี่ยงนี้"></textarea>
+      </div>
+
+      <div class="form-row cols-2">
+        <div class="form-group">
+          <label class="form-label">เจ้าของความเสี่ยง (Risk Owner) <span class="req">*</span></label>
+          <input class="form-input" id="f-owner" placeholder="ชื่อ/ตำแหน่งเจ้าของความเสี่ยง">
+        </div>
+        <div class="form-group">
+          <label class="form-label">ผู้รับผิดชอบดำเนินการแก้ไข</label>
+          <input class="form-input" id="f-action-owner" placeholder="ชื่อ/ตำแหน่ง">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">แนวทาง/มาตรการที่เสนอเพิ่มเติม</label>
+        <textarea class="form-textarea" id="f-actions" placeholder="ระบุแนวทางลดความเสี่ยงที่ต้องการดำเนินการเพิ่มเติม"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">กำหนดวันแล้วเสร็จ (ถ้ามี)</label>
+        <input class="form-input" id="f-target-date" type="date" style="max-width:240px">
+      </div>
+    </div>
+    <div class="form-nav">
+      <button class="btn btn-outline" onclick="prevStep(5)">← ย้อนกลับ</button>
+      <button class="btn btn-primary" onclick="nextStep(5)">สรุปผล →</button>
+    </div>
+  </div>
+
+  <!-- ── STEP 6: Summary & Submit ── -->
+  <div class="step-panel" id="step-6">
+    <div class="card">
+      <div class="card-title">✅ ขั้นที่ 6 — สรุปผลการประเมินความเสี่ยง</div>
+
+      <!-- Summary info -->
+      <div id="summary-info" style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem 1.5rem;margin-bottom:1.25rem;font-size:.875rem">
+        <!-- filled by JS -->
+      </div>
+
+      <!-- Score display -->
+      <div class="score-card" id="score-display"><!-- filled by JS --></div>
+
+      <!-- Risk Matrix visual -->
+      <div class="risk-matrix-wrap" style="margin-top:1rem">
+        <div class="risk-matrix-title">Risk Matrix — ตำแหน่งของความเสี่ยงนี้</div>
+        <div class="risk-matrix" id="score-matrix"><!-- filled by JS --></div>
+        <div style="display:flex;gap:1rem;justify-content:center;margin-top:.625rem;flex-wrap:wrap;font-size:.72rem">
+          <span style="color:#166534">● น้อยมาก–น้อย (1–4)</span>
+          <span style="color:#854d0e">● ปานกลาง (5–9)</span>
+          <span style="color:#7c2d12">● สูง (10–16)</span>
+          <span style="color:#7f1d1d">● สูงมาก (17–25)</span>
+        </div>
+        <div style="display:flex;justify-content:center;gap:1.5rem;margin-top:.375rem;font-size:.72rem;color:var(--muted)">
+          <span>แกนนอน = ความรุนแรง (C)</span><span>แกนตั้ง = โอกาส (L)</span>
+        </div>
+      </div>
+
+      <!-- Action recommendation -->
+      <div id="action-rec" class="alert" style="margin-top:1rem"><!-- filled by JS --></div>
+    </div>
+
+    <div class="form-nav">
+      <button class="btn btn-outline" onclick="prevStep(6)">← ย้อนกลับ</button>
+      <div style="display:flex;gap:.75rem">
+        <button class="btn btn-outline" onclick="resetForm()">🔄 ประเมินใหม่</button>
+        <button class="btn btn-success" id="submit-btn" onclick="submitForm()">💾 บันทึกการประเมิน</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+</div><!-- /view-survey -->
+
+<!-- ═══════════════════ ADMIN VIEW ═══════════════════ -->
+<div id="view-admin" class="view">
+
+  <!-- Password Gate -->
+  <div id="admin-gate" class="container">
+    <div class="gate-wrap">
+      <div class="gate-icon">🔐</div>
+      <div class="gate-title">เข้าสู่แดชบอร์ดผู้ดูแลระบบ</div>
+      <div class="gate-sub">กรุณากรอกรหัสผ่านเพื่อดูสถิติและข้อมูลการประเมินทั้งหมด</div>
+      <div style="display:flex;gap:.75rem">
+        <input class="form-input" id="admin-pass-input" type="password"
+          placeholder="รหัสผ่าน" onkeydown="if(event.key==='Enter') doAdminLogin()" style="flex:1">
+        <button class="btn btn-primary" onclick="doAdminLogin()">เข้าสู่ระบบ</button>
+      </div>
+      <div id="gate-error" style="display:none;margin-top:.75rem" class="alert alert-danger">รหัสผ่านไม่ถูกต้อง</div>
+      <div class="alert alert-info" style="margin-top:1rem">รหัสผ่านเริ่มต้น: <strong>admin1234</strong> — เปลี่ยนได้ผ่าน ENV <code>ADMIN_PASSWORD</code></div>
+    </div>
+  </div>
+
+  <!-- Dashboard Content -->
+  <div id="admin-content" class="container-wide" style="display:none">
+
+    <!-- Top bar -->
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;flex-wrap:wrap;gap:.75rem">
+      <div>
+        <h2 style="font-size:1.15rem;font-weight:800">แดชบอร์ดความเสี่ยงองค์กร</h2>
+        <div style="font-size:.82rem;color:var(--muted)" id="last-refresh">—</div>
+      </div>
+      <div style="display:flex;gap:.75rem;flex-wrap:wrap">
+        <button class="btn btn-outline btn-sm" onclick="loadDashboard()">🔄 รีเฟรช</button>
+        <button class="btn btn-outline btn-sm" onclick="exportCSV()">📥 ส่งออก CSV</button>
+        <button class="btn btn-danger btn-sm" onclick="confirmClear()">🗑️ ล้างข้อมูลทั้งหมด</button>
+      </div>
+    </div>
+
+    <!-- Stat cards -->
+    <div class="stat-grid" id="stat-cards"><!-- filled by JS --></div>
+
+    <!-- Charts row -->
+    <div class="chart-grid">
+      <div class="chart-box">
+        <div class="chart-title">📊 การกระจายตามระดับความเสี่ยง</div>
+        <div class="chart-wrap"><canvas id="chart-level"></canvas></div>
+      </div>
+      <div class="chart-box">
+        <div class="chart-title">🥧 สัดส่วนตามประเภทความเสี่ยง</div>
+        <div class="chart-wrap"><canvas id="chart-type"></canvas></div>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="chart-box">
+        <div class="chart-title">🏢 ความเสี่ยงตามแผนก (Top 8)</div>
+        <div class="chart-wrap"><canvas id="chart-dept"></canvas></div>
+      </div>
+      <div class="admin-heatmap">
+        <div class="chart-title">🗺️ Risk Heat Map (โอกาส × ความรุนแรง)</div>
+        <div id="admin-heatmap-grid"><!-- filled by JS --></div>
+        <div style="display:flex;gap:.875rem;flex-wrap:wrap;margin-top:.75rem;font-size:.72rem">
+          <span style="color:#166534">● น้อยมาก–น้อย</span>
+          <span style="color:#854d0e">● ปานกลาง</span>
+          <span style="color:#7c2d12">● สูง</span>
+          <span style="color:#7f1d1d">● สูงมาก</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Risk Register Table -->
+    <div class="card">
+      <div class="card-title">📋 ทะเบียนความเสี่ยง (Risk Register)</div>
+
+      <div class="filter-bar">
+        <select id="filter-type" onchange="renderTable()">
+          <option value="">ทุกประเภท</option>
+          <option value="business">ธุรกิจ</option>
+          <option value="she">SHE</option>
+          <option value="fraud">ทุจริต</option>
+        </select>
+        <select id="filter-level" onchange="renderTable()">
+          <option value="">ทุกระดับ</option>
+          <option value="very_high">สูงมาก</option>
+          <option value="high">สูง</option>
+          <option value="medium">ปานกลาง</option>
+          <option value="low">น้อย</option>
+          <option value="very_low">น้อยมาก</option>
+        </select>
+        <select id="filter-dept" onchange="renderTable()">
+          <option value="">ทุกแผนก</option>
+        </select>
+        <input id="filter-search" oninput="renderTable()" placeholder="🔍 ค้นหาความเสี่ยง..." style="flex:1;min-width:160px">
+        <span id="table-count" style="font-size:.8rem;color:var(--muted);white-space:nowrap"></span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>วันที่</th>
+              <th>ประเภท</th>
+              <th>แผนก</th>
+              <th>พื้นที่</th>
+              <th>เหตุการณ์ความเสี่ยง</th>
+              <th style="text-align:center">L</th>
+              <th style="text-align:center">C</th>
+              <th style="text-align:center">คะแนน</th>
+              <th>ระดับ</th>
+              <th>เจ้าของ</th>
+              <th>ลบ</th>
+            </tr>
+          </thead>
+          <tbody id="risk-table-body">
+            <tr class="empty-row"><td colspan="11">ยังไม่มีข้อมูล</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /admin-content -->
+</div><!-- /view-admin -->
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- ═══════════════════ SCRIPTS ═══════════════════ -->
+<script>
+// ────────────────────────────────────────────────
+// RISK DATA from document
+// ────────────────────────────────────────────────
+const RISK_META = {
+  business: {
+    label: 'ธุรกิจ', labelFull: 'ความเสี่ยงทางธุรกิจ',
+    likelihood: [
+      {l:1, short:'น้อยมาก (Rare)',         desc:'เกิดขึ้นได้ยากมาก หรือไม่เคยมีประวัติ',                  freq:'> 5 ปี หรือไม่เคยเกิดขึ้น'},
+      {l:2, short:'น้อย (Unlikely)',          desc:'ไม่น่าจะเกิดขึ้นในระยะเวลาที่กำหนด',                       freq:'1 ครั้งต่อ 2-5 ปี'},
+      {l:3, short:'ปานกลาง (Possible)',       desc:'อาจเกิดขึ้นได้ (โอกาส 50:50)',                              freq:'1-3 ครั้งต่อปี'},
+      {l:4, short:'บ่อย (Likely)',            desc:'น่าจะเกิดขึ้นได้อย่างน้อย 1 ครั้ง',                        freq:'4-11 ครั้งต่อปี (ทุก 2-3 เดือน)'},
+      {l:5, short:'บ่อยมาก (Almost Certain)' ,desc:'เกือบแน่นอนว่าจะเกิดขึ้น',                                  freq:'> 12 ครั้งต่อปี (มากกว่า 1 ครั้ง/เดือน)'}
+    ],
+    cDims: ['การเงิน (กำไรสุทธิ/รายได้)','การดำเนินงาน/การผลิต','การขาย/การตลาด','กฎหมาย/สิ่งแวดล้อม'],
+    cLevels: [
+      {l:5, short:'รุนแรงมาก', vals:['กำไรสุทธิ > 50% หรือขาดทุน','หยุดสายหลัก > 2 สัปดาห์ / Waste ล้มเหลวทั้งปี','สูญตลาดหลัก / ยอดขาย > 20%','ถูกปิดโรงงาน / เพิกถอน IATF/ISO']},
+      {l:4, short:'รุนแรง',    vals:['กำไรสุทธิ 20-50% / รายได้ 10-20%','หยุดสายหลัก 3-14 วัน / Waste ล้มเหลวรายไตรมาส','สูญลูกค้าหลัก 1 ราย / ยอดขาย 10-20%','ปรับ > 500K + ระงับส่งมอบ']},
+      {l:3, short:'ปานกลาง',   vals:['กำไรสุทธิ 5-20% / รายได้ 1-10%','หยุดสายย่อย 1-2 วัน / กระทบ Waste รายเดือน','ยอดขาย 5-10% / ไม่ขยายฐานตามเป้า','ถูกตักเตือน / แก้ไข 1-5 ล้านบาท']},
+      {l:2, short:'น้อย',      vals:['กำไรสุทธิ < 5% / รายได้ < 1%','หยุดชะงัก < 1 กะ','ยอดขาย < 5% / ใช้ส่วนลดกระตุ้น','ต้องแก้ไขภายในองค์กรเท่านั้น']},
+      {l:1, short:'น้อยมาก',   vals:['< 0.5 ล้านบาท (งบปกติจัดการได้)','ไม่หยุดชะงัก / Waste ยอมรับได้','ไม่กระทบยอดขาย','ไม่กระทบกฎหมาย (ข้อกำหนดภายในเท่านั้น)']}
+    ]
+  },
+  she: {
+    label: 'SHE', labelFull: 'ความเสี่ยงด้าน SHE',
+    likelihood: [
+      {l:1, short:'น้อยมาก (Rare)',         desc:'เกิดขึ้นได้ยากมาก ไม่เคยมีประวัติ',                         freq:'> 5 ปี หรือไม่เคยเกิดขึ้น'},
+      {l:2, short:'น้อย (Unlikely)',          desc:'ไม่น่าจะเกิด แต่เคยเกิดในอุตสาหกรรมเดียวกัน',                freq:'1 ครั้งต่อ 2-5 ปี'},
+      {l:3, short:'ปานกลาง (Possible)',       desc:'อาจเกิดขึ้น (50:50)',                                          freq:'1-3 ครั้งต่อปี'},
+      {l:4, short:'บ่อย (Likely)',            desc:'น่าจะเกิด มีบันทึกการเกิดขึ้น',                              freq:'4-11 ครั้งต่อปี (ทุก 2-3 เดือน)'},
+      {l:5, short:'บ่อยมาก (Almost Certain)', desc:'เกือบแน่นอน มีบันทึกเกิดซ้ำหลายครั้ง',                       freq:'> 12 ครั้งต่อปี'}
+    ],
+    cDims: ['บุคลากร (ความปลอดภัย/อาชีวอนามัย)','ทรัพย์สิน/การดำเนินงาน','สิ่งแวดล้อม/ชื่อเสียง'],
+    cLevels: [
+      {l:5, short:'รุนแรงมาก', vals:['เสียชีวิต/ทุพพลภาพ > 2 คน','เสียหาย > 10M / หยุด > 2 สัปดาห์','สารเคมีรั่วไหลวงกว้าง / ถูกปิดโรงงาน / คดีอาญา']},
+      {l:4, short:'รุนแรง',    vals:['เสียชีวิต/ทุพพลภาพ 1 คน / บาดเจ็บสาหัส > 2 คน','เสียหาย 5-10M / หยุดสายหลัก 3-14 วัน','ปนเปื้อนจำกัด / ปรับ > 500K / เป็นข่าวระดับประเทศ']},
+      {l:3, short:'ปานกลาง',   vals:['บาดเจ็บสาหัส 1 คน / เล็กน้อย > 2 คน (ต้องนอน รพ.)','เสียหาย 1-5M / หยุดสายย่อย 1-2 วัน','ปนเปื้อนเล็กน้อย (แก้ได้ในโรงงาน) / ถูกตักเตือน']},
+      {l:2, short:'น้อย',      vals:['บาดเจ็บเล็กน้อย (ปฐมพยาบาล) / ป่วยเล็กน้อย','เสียหาย < 1M / ผลิตสะดุดชั่วคราว','ไม่ปฏิบัติตามข้อกำหนดภายใน (ไม่กระทบภายนอก)']},
+      {l:1, short:'น้อยมาก',   vals:['Near Miss — ไม่มีการบาดเจ็บจริง','ไม่เสียหาย / แก้ไขได้ทันที','ไม่มีผลกระทบต่อสิ่งแวดล้อมเลย']}
+    ]
+  },
+  fraud: {
+    label: 'ทุจริต', labelFull: 'ความเสี่ยงด้านทุจริต',
+    likelihood: [
+      {l:1, short:'น้อยมาก — ควบคุมสูงมาก', desc:'ระบบควบคุมสูงมาก มีหลายชั้น บังคับใช้เข้มงวด',            freq:'เกิดขึ้นได้ยากมาก'},
+      {l:2, short:'น้อย — ควบคุมดี',         desc:'ระบบควบคุมดี ป้องกันความเสี่ยงส่วนใหญ่ได้',               freq:'ไม่น่าจะเกิดขึ้น'},
+      {l:3, short:'ปานกลาง — มีช่องว่าง',   desc:'ระบบควบคุมปานกลาง ต้องพึ่งการตรวจหลังเกิดเหตุ',           freq:'อาจเกิดขึ้น (50:50)'},
+      {l:4, short:'บ่อย — ช่องโหว่ชัดเจน', desc:'ระบบควบคุมมีแต่ไม่มีประสิทธิภาพ ขาดการติดตาม',           freq:'น่าจะเกิดขึ้น'},
+      {l:5, short:'บ่อยมาก — ไร้การควบคุม',desc:'ไม่มีการควบคุม หรือถูกเพิกเฉย/ทำงานผิดพลาด',               freq:'เกือบแน่นอน มีประวัติซ้ำ'}
+    ],
+    cDims: ['การเงิน (กำไรสุทธิ/รายได้)','กฎหมาย/ระเบียบ','ชื่อเสียง/ความเชื่อมั่น'],
+    cLevels: [
+      {l:5, short:'รุนแรงมาก', vals:['กำไรสุทธิ > 50% หรือขาดทุน','ดำเนินคดีอาญา / จำคุกผู้บริหาร / เพิกถอนใบอนุญาต','สูญเสียความเชื่อมั่นระดับสากล / ตลาดทุน / ลูกค้าหลักยกเลิก']},
+      {l:4, short:'รุนแรง',    vals:['กำไรสุทธิ 20-50% / รายได้ 10-20%','ฟ้องร้องคดีแพ่งมูลค่าสูง / ปรับจากรัฐ','เป็นข่าวสื่อหลักต่อเนื่อง / สูญเสียความเชื่อมั่นระดับประเทศ']},
+      {l:3, short:'ปานกลาง',   vals:['กำไรสุทธิ 5-20% / รายได้ 1-10%','ถูกตักเตือนจากหน่วยงานกำกับ / ปรับเล็กน้อย','ผลลบในวงแคบ / ลูกค้าบางรายยกเลิกคำสั่งซื้อ']},
+      {l:2, short:'น้อย',      vals:['กำไรสุทธิ < 5% / รายได้ < 1%','ถูกตรวจสอบ (ใช้เวลาและทรัพยากร)','มีการร้องเรียน (จัดการภายในได้)']},
+      {l:1, short:'น้อยมาก',   vals:['< งบประมาณปกติ','ถูกสอบทานภายใน','ไม่มีผลกระทบต่อชื่อเสียงเลย']}
+    ]
+  }
+};
+
+const RISK_LEVELS = [
+  {key:'very_high', label:'สูงมาก (Extreme)',  min:17, max:25, color:'#dc2626', bg:'#fef2f2', action:'ยอมรับไม่ได้ — ต้องมีมาตรการควบคุมทันที และรายงานผู้บริหารระดับสูงเพื่ออนุมัติหยุดกิจกรรม'},
+  {key:'high',      label:'สูง (High)',         min:10, max:16, color:'#c2410c', bg:'#fff7ed', action:'ต้องดำเนินการ — กำหนดมาตรการควบคุม เจ้าของความเสี่ยง และทบทวนอย่างสม่ำเสมอ'},
+  {key:'medium',    label:'ปานกลาง (Medium)',   min:5,  max:9,  color:'#a16207', bg:'#fefce8', action:'ติดตาม — กำหนดมาตรการควบคุมที่เหมาะสม ดำเนินการตามกำหนดการปกติ และติดตามผล'},
+  {key:'low',       label:'น้อย (Low)',          min:2,  max:4,  color:'#15803d', bg:'#f0fdf4', action:'ยอมรับได้ — ตรวจสอบเป็นระยะเพื่อให้แน่ใจว่าการควบคุมที่มีอยู่ยังคงมีประสิทธิภาพ'},
+  {key:'very_low',  label:'น้อยมาก (Very Low)', min:1,  max:1,  color:'#166534', bg:'#dcfce7', action:'ยอมรับได้ — ไม่ต้องมีมาตรการเพิ่มเติม แต่ควรบันทึกไว้'}
+];
+
+// ────────────────────────────────────────────────
+// STATE
+// ────────────────────────────────────────────────
+let currentStep = 1;
+let riskType = '';
+let formData = {};
+let allAssessments = [];
+let charts = {};
+let isAdminAuth = false;
+
+// ────────────────────────────────────────────────
+// HELPERS
+// ────────────────────────────────────────────────
+function getRiskLevel(score) {
+  return RISK_LEVELS.find(l => score >= l.min && score <= l.max) || RISK_LEVELS[4];
+}
+
+function levelBadge(key) {
+  const map = {
+    very_high:'badge-very-high', high:'badge-high',
+    medium:'badge-medium', low:'badge-low', very_low:'badge-very-low'
+  };
+  const labels = {
+    very_high:'สูงมาก', high:'สูง', medium:'ปานกลาง', low:'น้อย', very_low:'น้อยมาก'
+  };
+  return `<span class="badge ${map[key]||''}">${labels[key]||key}</span>`;
+}
+
+function typeBadge(type) {
+  const m = {business:'📈 ธุรกิจ', she:'⛑️ SHE', fraud:'🔍 ทุจริต'};
+  return `<span class="badge badge-type">${m[type]||type}</span>`;
+}
+
+function fmtDate(iso) {
+  if (!iso) return '—';
+  try {
+    const d = new Date(iso);
+    return d.toLocaleDateString('th-TH',{year:'numeric',month:'short',day:'numeric'});
+  } catch { return iso.split('T')[0]; }
+}
+
+function showToast(msg, type='') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show ' + type;
+  setTimeout(() => t.className = 'toast', 2800);
+}
+
+function $(id) { return document.getElementById(id); }
+
+// score → matrix cell class
+function cellClass(l, c) {
+  const s = l * c;
+  if (s >= 17) return 'rm-score-' + (s >= 20 ? (s === 25 ? 25 : 20) : 17);
+  if (s >= 10) return 'rm-score-' + (s >= 15 ? 15 : s >= 12 ? 12 : 10);
+  if (s >= 5)  return 'rm-score-' + (s === 9 ? 9 : s === 8 ? 8 : s === 6 ? 6 : 5);
+  if (s === 4) return 'rm-score-4';
+  if (s === 3) return 'rm-score-3';
+  if (s === 2) return 'rm-score-2';
+  return 'rm-score-1';
+}
+
+function matrixBg(score) {
+  if (score >= 17) return {bg:'#f87171', color:'#7f1d1d'};
+  if (score >= 10) return {bg:'#fb923c', color:'#7c2d12'};
+  if (score >= 5)  return {bg:'#fde047', color:'#854d0e'};
+  if (score >= 2)  return {bg:'#86efac', color:'#15803d'};
+  return {bg:'#bbf7d0', color:'#166534'};
+}
+
+// ────────────────────────────────────────────────
+// VIEW SWITCHING
+// ────────────────────────────────────────────────
+function showView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+  $('view-' + v).classList.add('active');
+  $('nav-' + v).classList.add('active');
+  if (v === 'admin' && isAdminAuth) loadDashboard();
+}
+
+// ────────────────────────────────────────────────
+// DEPARTMENT / AREA select helpers
+// ────────────────────────────────────────────────
+function onDeptChange() {
+  const v = $('f-dept').value;
+  $('dept-other-wrap').style.display = v === '__other__' ? 'flex' : 'none';
+}
+function onAreaChange() {
+  const v = $('f-area').value;
+  $('area-other-wrap').style.display = v === '__other__' ? 'flex' : 'none';
+}
+function getDept() {
+  const v = $('f-dept').value;
+  return v === '__other__' ? $('f-dept-other').value.trim() : v;
+}
+function getArea() {
+  const v = $('f-area').value;
+  return v === '__other__' ? $('f-area-other').value.trim() : v;
+}
+
+// ────────────────────────────────────────────────
+// RISK TYPE SELECTION
+// ────────────────────────────────────────────────
+function selectRiskType(type, el) {
+  riskType = type;
+  document.querySelectorAll('.rtype-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+// ────────────────────────────────────────────────
+// STEP NAVIGATION
+// ────────────────────────────────────────────────
+function showStep(n) {
+  document.querySelectorAll('.step-panel').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.step-pip').forEach((el, i) => {
+    el.classList.remove('active', 'done');
+    if (i + 1 < n) el.classList.add('done');
+    else if (i + 1 === n) el.classList.add('active');
+  });
+  $('step-' + n).classList.add('active');
+  currentStep = n;
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+function prevStep(from) { showStep(from - 1); }
+
+function nextStep(from) {
+  if (!validateStep(from)) return;
+  showStep(from + 1);
+  if (from === 2) renderLikelihoodOptions();
+  if (from === 3) renderConsequenceOptions();
+  if (from === 5) buildSummary();
+}
+
+// ────────────────────────────────────────────────
+// VALIDATION
+// ────────────────────────────────────────────────
+function validateStep(n) {
+  if (n === 1) {
+    if (!$('f-name').value.trim()) { showToast('กรุณากรอกชื่อผู้ประเมิน', 'error'); return false; }
+    if (!getDept())                { showToast('กรุณาเลือกแผนก/หน่วยงาน', 'error'); return false; }
+    if (!$('f-date').value)        { showToast('กรุณาเลือกวันที่ประเมิน', 'error'); return false; }
+    if (!riskType)                 { showToast('กรุณาเลือกประเภทความเสี่ยง', 'error'); return false; }
+  }
+  if (n === 2) {
+    if (!getArea())                { showToast('กรุณาเลือกพื้นที่/กระบวนการ', 'error'); return false; }
+    if (!$('f-event').value.trim()){ showToast('กรุณากรอกเหตุการณ์ความเสี่ยง', 'error'); return false; }
+  }
+  if (n === 3) {
+    if (!formData.likelihood)      { showToast('กรุณาเลือกระดับโอกาส (Likelihood)', 'error'); return false; }
+  }
+  if (n === 4) {
+    if (!formData.consequence)     { showToast('กรุณาเลือกระดับความรุนแรง (Consequence)', 'error'); return false; }
+  }
+  if (n === 5) {
+    if (!$('f-owner').value.trim()){ showToast('กรุณากรอกเจ้าของความเสี่ยง', 'error'); return false; }
+  }
+  return true;
+}
+
+// ────────────────────────────────────────────────
+// RENDER LIKELIHOOD OPTIONS
+// ────────────────────────────────────────────────
+function renderLikelihoodOptions() {
+  if (!riskType) return;
+  const meta = RISK_META[riskType];
+  const container = $('likelihood-options');
+  container.innerHTML = meta.likelihood.map(item => `
+    <div class="rating-opt ${formData.likelihood === item.l ? 'selected' : ''}"
+         onclick="selectLikelihood(${item.l}, this)">
+      <div class="rating-num">${item.l}</div>
+      <div class="rating-body">
+        <div class="rating-label">${item.short}</div>
+        <div class="rating-desc">${item.desc}</div>
+        <div class="rating-freq">🕐 ${item.freq}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectLikelihood(l, el) {
+  formData.likelihood = l;
+  document.querySelectorAll('#likelihood-options .rating-opt').forEach(e => e.classList.remove('selected'));
+  el.classList.add('selected');
+  el.querySelector('.rating-num').style.background = 'var(--blue)';
+  el.querySelector('.rating-num').style.color = '#fff';
+}
+
+// ────────────────────────────────────────────────
+// RENDER CONSEQUENCE OPTIONS
+// ────────────────────────────────────────────────
+function renderConsequenceOptions() {
+  if (!riskType) return;
+  const meta = RISK_META[riskType];
+
+  // Reference table
+  const refTable = $('consequence-ref-table');
+  const dimHeaders = meta.cDims.map(d => `<th>${d}</th>`).join('');
+  const rows = meta.cLevels.map(lv => {
+    const tds = lv.vals.map(v => `<td>${v}</td>`).join('');
+    return `<tr>
+      <td class="lv-cell lv-${lv.l}">ระดับ ${lv.l}<br><small>${lv.short}</small></td>
+      ${tds}
+    </tr>`;
+  }).join('');
+  refTable.innerHTML = `<table class="dim-table">
+    <thead><tr><th>ระดับ</th>${dimHeaders}</tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+
+  // Selection options (sorted 5→1)
+  const container = $('consequence-options');
+  container.innerHTML = meta.cLevels.map(item => `
+    <div class="rating-opt ${formData.consequence === item.l ? 'selected' : ''}"
+         onclick="selectConsequence(${item.l}, this)">
+      <div class="rating-num">${item.l}</div>
+      <div class="rating-body">
+        <div class="rating-label">ระดับ ${item.l} — ${item.short}</div>
+        <div class="rating-desc">${item.vals.join(' | ')}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectConsequence(c, el) {
+  formData.consequence = c;
+  document.querySelectorAll('#consequence-options .rating-opt').forEach(e => e.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function renderRatingOptions() {
+  renderLikelihoodOptions();
+  renderConsequenceOptions();
+}
+
+// ────────────────────────────────────────────────
+// BUILD SUMMARY (Step 6)
+// ────────────────────────────────────────────────
+function buildSummary() {
+  const l = formData.likelihood || 0;
+  const c = formData.consequence || 0;
+  const score = l * c;
+  const level = getRiskLevel(score);
+  const meta = RISK_META[riskType] || {};
+
+  // Summary fields
+  const dept = getDept();
+  const area = getArea();
+  const fields = [
+    ['ผู้ประเมิน', $('f-name').value],
+    ['แผนก', dept],
+    ['วันที่', $('f-date').value],
+    ['ประเภทความเสี่ยง', meta.labelFull || riskType],
+    ['พื้นที่/กระบวนการ', area],
+    ['เหตุการณ์', $('f-event').value],
+    ['เจ้าของความเสี่ยง', $('f-owner').value],
+    ['ผู้ดำเนินการ', $('f-action-owner').value || '—']
+  ];
+  $('summary-info').innerHTML = fields.map(([k,v]) =>
+    `<div><span style="font-size:.75rem;color:var(--muted);font-weight:600">${k}</span><div style="font-weight:600;margin-top:.1rem">${v || '—'}</div></div>`
+  ).join('');
+
+  // Score card
+  $('score-display').style.borderColor = level.color;
+  $('score-display').style.background = level.bg;
+  $('score-display').innerHTML = `
+    <div class="score-num" style="color:${level.color}">${score}</div>
+    <div class="score-label" style="color:${level.color}">${level.label}</div>
+    <div class="score-formula" style="color:var(--muted)">โอกาส (L=${l}) × ความรุนแรง (C=${c}) = ${score}</div>
+  `;
+
+  // Risk matrix visual
+  let matrixHTML = '';
+  for (let row = 5; row >= 1; row--) {
+    matrixHTML += `<div class="rm-label">${row}</div>`;
+    for (let col = 1; col <= 5; col++) {
+      const s = row * col;
+      const mb = matrixBg(s);
+      const hl = (row === l && col === c) ? 'highlight' : '';
+      matrixHTML += `<div class="rm-cell ${hl}" style="background:${mb.bg};color:${mb.color}">${s}</div>`;
+    }
+  }
+  matrixHTML += `<div class="rm-label" style="grid-column:1/7;padding-top:.25rem;font-size:.65rem;text-align:left;padding-left:44px">`;
+  for (let i = 1; i <= 5; i++) matrixHTML += `<span style="display:inline-block;text-align:center;width:calc((100% - 44px)/5)">${i}</span>`;
+  matrixHTML += `</div>`;
+  $('score-matrix').innerHTML = matrixHTML;
+
+  // Action recommendation
+  const aType = score >= 17 ? 'alert-danger' : score >= 10 ? 'alert-warning' : score >= 5 ? 'alert-warning' : 'alert-success';
+  $('action-rec').className = 'alert ' + aType;
+  $('action-rec').innerHTML = `<strong>คำแนะนำ:</strong> ${level.action}`;
+}
+
+// ────────────────────────────────────────────────
+// SUBMIT FORM
+// ────────────────────────────────────────────────
+async function submitForm() {
+  const btn = $('submit-btn');
+  btn.disabled = true;
+  btn.textContent = '⏳ กำลังบันทึก...';
+
+  const payload = {
+    assessorName: $('f-name').value.trim(),
+    department: getDept(),
+    assessmentDate: $('f-date').value,
+    riskType: riskType,
+    riskArea: getArea(),
+    riskEvent: $('f-event').value.trim(),
+    riskCause: $('f-cause').value.trim(),
+    expectedImpact: $('f-impact').value.trim(),
+    likelihood: formData.likelihood,
+    consequence: formData.consequence,
+    existingControls: $('f-controls').value.trim(),
+    riskOwner: $('f-owner').value.trim(),
+    actionOwner: $('f-action-owner').value.trim(),
+    proposedActions: $('f-actions').value.trim(),
+    targetDate: $('f-target-date').value
+  };
+
+  try {
+    if (offlineMode) {
+      const aid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const now = new Date().toISOString();
+      payload.id = aid;
+      payload.createdAt = now;
+      const score = payload.likelihood * payload.consequence;
+      payload.score = score;
+      payload.riskLevelKey = lsScoreLevel(score);
+      const items = lsGetAll();
+      items.unshift(payload);
+      lsSave(items);
+    } else {
+      const res = await fetch('/api/assessments', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('Server error');
+    }
+    showToast('✅ บันทึกการประเมินเรียบร้อย', 'success');
+    btn.textContent = '✅ บันทึกแล้ว';
+    setTimeout(() => {
+      if (confirm('ต้องการประเมินความเสี่ยงรายการใหม่หรือไม่?')) resetForm();
+      else { btn.disabled = false; btn.textContent = '💾 บันทึกการประเมิน'; }
+    }, 800);
+  } catch (e) {
+    showToast('❌ เกิดข้อผิดพลาด กรุณาลองใหม่', 'error');
+    btn.disabled = false;
+    btn.textContent = '💾 บันทึกการประเมิน';
+  }
+}
+
+// ────────────────────────────────────────────────
+// RESET FORM
+// ────────────────────────────────────────────────
+function resetForm() {
+  riskType = '';
+  formData = {};
+  ['f-name','f-date','f-cause','f-impact','f-event','f-controls','f-owner','f-action-owner','f-actions','f-target-date'].forEach(id => {
+    const el = $(id); if (el) el.value = '';
+  });
+  $('f-dept').value = '';
+  $('f-area').value = '';
+  $('dept-other-wrap').style.display = 'none';
+  $('area-other-wrap').style.display = 'none';
+  document.querySelectorAll('.rtype-card').forEach(c => c.classList.remove('selected'));
+  $('submit-btn').disabled = false;
+  $('submit-btn').textContent = '💾 บันทึกการประเมิน';
+  showStep(1);
+}
+
+// ────────────────────────────────────────────────
+// OFFLINE MODE (localStorage fallback)
+// ────────────────────────────────────────────────
+const OFFLINE_PASS = 'admin1234';
+const LS_KEY = 'srithai_risk_assessments';
+let offlineMode = false;
+
+async function detectMode() {
+  try {
+    const ctrl = new AbortController();
+    setTimeout(() => ctrl.abort(), 1200);
+    await fetch('/api/assessments', {signal: ctrl.signal});
+    offlineMode = false;
+  } catch {
+    offlineMode = true;
+    showModeBar('ออฟไลน์ (localStorage) — ข้อมูลเก็บในเบราว์เซอร์นี้เท่านั้น เมื่อ deploy ใน Railway ข้อมูลจะเก็บใน SQLite');
+  }
+}
+
+function showModeBar(msg) {
+  let bar = document.getElementById('mode-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'mode-bar';
+    bar.style.cssText = 'background:#92400e;color:#fff;text-align:center;padding:.5rem 1rem;font-size:.82rem;font-weight:600';
+    document.querySelector('.main-nav').after(bar);
+  }
+  bar.textContent = '📂 โหมด' + msg;
+}
+
+function lsGetAll() { return JSON.parse(localStorage.getItem(LS_KEY) || '[]'); }
+function lsSave(items) { localStorage.setItem(LS_KEY, JSON.stringify(items)); }
+
+function lsScoreLevel(s) {
+  if (s >= 17) return 'very_high';
+  if (s >= 10) return 'high';
+  if (s >= 5)  return 'medium';
+  if (s >= 2)  return 'low';
+  return 'very_low';
+}
+
+// ────────────────────────────────────────────────
+// ADMIN AUTH
+// ────────────────────────────────────────────────
+async function doAdminLogin() {
+  const pw = $('admin-pass-input').value;
+  if (offlineMode) {
+    if (pw === OFFLINE_PASS) {
+      isAdminAuth = true;
+      $('admin-gate').style.display = 'none';
+      $('admin-content').style.display = 'block';
+      loadDashboard();
+    } else {
+      $('gate-error').style.display = 'block';
+    }
+    return;
+  }
+  try {
+    const res = await fetch('/api/auth', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({password: pw})
+    });
+    if (res.ok) {
+      isAdminAuth = true;
+      $('admin-gate').style.display = 'none';
+      $('admin-content').style.display = 'block';
+      loadDashboard();
+    } else {
+      $('gate-error').style.display = 'block';
+    }
+  } catch {
+    $('gate-error').style.display = 'block';
+  }
+}
+
+// ────────────────────────────────────────────────
+// LOAD DASHBOARD DATA
+// ────────────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    if (offlineMode) {
+      allAssessments = lsGetAll();
+    } else {
+      const res = await fetch('/api/assessments');
+      allAssessments = await res.json();
+    }
+    $('last-refresh').textContent = 'อัปเดตล่าสุด: ' + new Date().toLocaleString('th-TH');
+    renderStatCards();
+    renderCharts();
+    renderHeatmap();
+    populateDeptFilter();
+    renderTable();
+  } catch (e) {
+    showToast('ไม่สามารถโหลดข้อมูลได้', 'error');
+  }
+}
+
+// ────────────────────────────────────────────────
+// STAT CARDS
+// ────────────────────────────────────────────────
+function renderStatCards() {
+  const total = allAssessments.length;
+  const counts = {very_high:0, high:0, medium:0, low:0, very_low:0};
+  allAssessments.forEach(a => { if (a.riskLevelKey && counts[a.riskLevelKey] !== undefined) counts[a.riskLevelKey]++; });
+
+  $('stat-cards').innerHTML = `
+    <div class="stat-card all"><div class="stat-num">${total}</div><div class="stat-label">รายการทั้งหมด</div></div>
+    <div class="stat-card vh"><div class="stat-num">${counts.very_high}</div><div class="stat-label">⚠️ สูงมาก</div></div>
+    <div class="stat-card hi"><div class="stat-num">${counts.high}</div><div class="stat-label">🔴 สูง</div></div>
+    <div class="stat-card md"><div class="stat-num">${counts.medium}</div><div class="stat-label">🟡 ปานกลาง</div></div>
+    <div class="stat-card lo"><div class="stat-num">${counts.low + counts.very_low}</div><div class="stat-label">🟢 น้อย–น้อยมาก</div></div>
+  `;
+}
+
+// ────────────────────────────────────────────────
+// CHARTS
+// ────────────────────────────────────────────────
+function renderCharts() {
+  // Level chart
+  const lvlCounts = [0,0,0,0,0];
+  const lvlKeys = ['very_high','high','medium','low','very_low'];
+  allAssessments.forEach(a => {
+    const i = lvlKeys.indexOf(a.riskLevelKey);
+    if (i >= 0) lvlCounts[i]++;
+  });
+  renderBar('chart-level',
+    ['สูงมาก','สูง','ปานกลาง','น้อย','น้อยมาก'],
+    lvlCounts,
+    ['#dc2626','#c2410c','#a16207','#15803d','#166534']
+  );
+
+  // Type chart
+  const typeCounts = {business:0, she:0, fraud:0};
+  allAssessments.forEach(a => { if (typeCounts[a.riskType] !== undefined) typeCounts[a.riskType]++; });
+  renderDoughnut('chart-type',
+    ['ธุรกิจ','SHE','ทุจริต'],
+    [typeCounts.business, typeCounts.she, typeCounts.fraud],
+    ['#3b82f6','#22c55e','#f59e0b']
+  );
+
+  // Dept chart
+  const deptMap = {};
+  allAssessments.forEach(a => {
+    if (a.department) deptMap[a.department] = (deptMap[a.department]||0) + 1;
+  });
+  const sorted = Object.entries(deptMap).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  renderHBar('chart-dept', sorted.map(d=>d[0]), sorted.map(d=>d[1]));
+}
+
+function renderBar(canvasId, labels, data, colors) {
+  const ctx = $(canvasId).getContext('2d');
+  if (charts[canvasId]) charts[canvasId].destroy();
+  charts[canvasId] = new Chart(ctx, {
+    type:'bar',
+    data: { labels, datasets:[{data, backgroundColor:colors, borderRadius:6, borderSkipped:false}] },
+    options: {
+      responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales:{ y:{beginAtZero:true, ticks:{stepSize:1, font:{family:'Sarabun'}}},
+                x:{ticks:{font:{family:'Sarabun', size:11}}} }
+    }
+  });
+}
+
+function renderDoughnut(canvasId, labels, data, colors) {
+  const ctx = $(canvasId).getContext('2d');
+  if (charts[canvasId]) charts[canvasId].destroy();
+  charts[canvasId] = new Chart(ctx, {
+    type:'doughnut',
+    data: { labels, datasets:[{data, backgroundColor:colors, borderWidth:2, borderColor:'#fff'}] },
+    options: {
+      responsive:true, maintainAspectRatio:false, cutout:'60%',
+      plugins:{ legend:{ position:'bottom', labels:{font:{family:'Sarabun', size:11}, padding:12} } }
+    }
+  });
+}
+
+function renderHBar(canvasId, labels, data) {
+  const ctx = $(canvasId).getContext('2d');
+  if (charts[canvasId]) charts[canvasId].destroy();
+  charts[canvasId] = new Chart(ctx, {
+    type:'bar',
+    data: { labels, datasets:[{data, backgroundColor:'#3b82f6', borderRadius:4}] },
+    options: {
+      indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{ x:{beginAtZero:true, ticks:{stepSize:1}}, y:{ticks:{font:{family:'Sarabun', size:11}}} }
+    }
+  });
+}
+
+// ────────────────────────────────────────────────
+// ADMIN HEAT MAP
+// ────────────────────────────────────────────────
+function renderHeatmap() {
+  // Build L×C count grid
+  const grid = {};
+  for (let l = 1; l <= 5; l++) for (let c = 1; c <= 5; c++) grid[`${l}_${c}`] = 0;
+  allAssessments.forEach(a => {
+    const key = `${a.likelihood}_${a.consequence}`;
+    if (grid[key] !== undefined) grid[key]++;
+  });
+
+  let html = '<div class="heatmap-grid">';
+  for (let row = 5; row >= 1; row--) {
+    html += `<div class="rm-label" style="font-size:.7rem;font-weight:700">${row}</div>`;
+    for (let col = 1; col <= 5; col++) {
+      const s = row * col;
+      const cnt = grid[`${row}_${col}`] || 0;
+      const {bg, color} = matrixBg(s);
+      const opacity = cnt > 0 ? 1 : 0.35;
+      html += `<div class="hm-cell" style="background:${bg};color:${color};opacity:${opacity}">
+        <div class="hm-cnt">${cnt > 0 ? cnt : ''}</div>
+        <div class="hm-score">${s}</div>
+      </div>`;
+    }
+  }
+  // X axis labels
+  html += `<div></div>`;
+  for (let i = 1; i <= 5; i++) html += `<div class="rm-label">${i}</div>`;
+  html += '</div>';
+  html += '<div style="font-size:.7rem;color:var(--muted);text-align:center;margin-top:.375rem">แกนนอน = ความรุนแรง (C) · แกนตั้ง = โอกาส (L) · ตัวเลขในช่อง = จำนวนรายการ</div>';
+  $('admin-heatmap-grid').innerHTML = html;
+}
+
+// ────────────────────────────────────────────────
+// DEPARTMENT FILTER
+// ────────────────────────────────────────────────
+function populateDeptFilter() {
+  const depts = [...new Set(allAssessments.map(a => a.department).filter(Boolean))].sort();
+  const sel = $('filter-dept');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">ทุกแผนก</option>' +
+    depts.map(d => `<option value="${d}" ${d===cur?'selected':''}>${d}</option>`).join('');
+}
+
+// ────────────────────────────────────────────────
+// RISK REGISTER TABLE
+// ────────────────────────────────────────────────
+function renderTable() {
+  const typeF = $('filter-type').value;
+  const levelF = $('filter-level').value;
+  const deptF = $('filter-dept').value;
+  const search = $('filter-search').value.toLowerCase();
+
+  let filtered = allAssessments.filter(a => {
+    if (typeF  && a.riskType !== typeF) return false;
+    if (levelF && a.riskLevelKey !== levelF) return false;
+    if (deptF  && a.department !== deptF) return false;
+    if (search && !( (a.riskEvent||'').toLowerCase().includes(search) ||
+                     (a.riskArea||'').toLowerCase().includes(search) ||
+                     (a.department||'').toLowerCase().includes(search) )) return false;
+    return true;
+  });
+
+  $('table-count').textContent = `แสดง ${filtered.length} / ${allAssessments.length} รายการ`;
+
+  const tbody = $('risk-table-body');
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="11">ไม่พบข้อมูลที่ตรงกับเงื่อนไข</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(a => {
+    const score = (a.likelihood||0) * (a.consequence||0);
+    return `<tr>
+      <td style="white-space:nowrap">${fmtDate(a.assessmentDate || a.createdAt)}</td>
+      <td>${typeBadge(a.riskType)}</td>
+      <td style="white-space:nowrap">${a.department||'—'}</td>
+      <td style="white-space:nowrap;font-size:.78rem">${a.riskArea||'—'}</td>
+      <td style="max-width:220px;font-size:.82rem">${a.riskEvent||'—'}</td>
+      <td style="text-align:center;font-weight:700">${a.likelihood||'—'}</td>
+      <td style="text-align:center;font-weight:700">${a.consequence||'—'}</td>
+      <td style="text-align:center;font-weight:800;font-size:1rem">${score||'—'}</td>
+      <td>${levelBadge(a.riskLevelKey)}</td>
+      <td style="font-size:.78rem;white-space:nowrap">${a.riskOwner||'—'}</td>
+      <td><button class="btn-ghost btn-sm" onclick="deleteItem('${a.id}')">🗑️</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ────────────────────────────────────────────────
+// DELETE & CLEAR
+// ────────────────────────────────────────────────
+async function deleteItem(id) {
+  if (!confirm('ต้องการลบรายการนี้?')) return;
+  try {
+    if (offlineMode) {
+      lsSave(lsGetAll().filter(a => a.id !== id));
+    } else {
+      await fetch('/api/assessments/' + id, {method:'DELETE'});
+    }
+    showToast('ลบรายการแล้ว');
+    loadDashboard();
+  } catch { showToast('เกิดข้อผิดพลาด', 'error'); }
+}
+
+async function confirmClear() {
+  if (!confirm('⚠️ ต้องการลบข้อมูลทั้งหมด? การดำเนินการนี้ไม่สามารถย้อนกลับได้')) return;
+  try {
+    if (offlineMode) {
+      lsSave([]);
+    } else {
+      await fetch('/api/clear', {method:'POST'});
+    }
+    showToast('ล้างข้อมูลทั้งหมดแล้ว');
+    loadDashboard();
+  } catch { showToast('เกิดข้อผิดพลาด', 'error'); }
+}
+
+// ────────────────────────────────────────────────
+// EXPORT CSV
+// ────────────────────────────────────────────────
+function exportCSV() {
+  if (!allAssessments.length) { showToast('ไม่มีข้อมูลให้ส่งออก', 'error'); return; }
+  const headers = ['วันที่ประเมิน','ผู้ประเมิน','แผนก','ประเภทความเสี่ยง','พื้นที่','เหตุการณ์','สาเหตุ','โอกาส (L)','ความรุนแรง (C)','คะแนน','ระดับ','เจ้าของความเสี่ยง','มาตรการที่มี','แผนดำเนินการ','กำหนดเสร็จ'];
+  const lvlTh = {very_high:'สูงมาก',high:'สูง',medium:'ปานกลาง',low:'น้อย',very_low:'น้อยมาก'};
+  const rows = allAssessments.map(a => [
+    a.assessmentDate||'', a.assessorName||'', a.department||'',
+    RISK_META[a.riskType]?.labelFull||a.riskType||'',
+    a.riskArea||'', a.riskEvent||'', a.riskCause||'',
+    a.likelihood||'', a.consequence||'', (a.likelihood||0)*(a.consequence||0),
+    lvlTh[a.riskLevelKey]||'', a.riskOwner||'',
+    a.existingControls||'', a.proposedActions||'', a.targetDate||''
+  ].map(v => `"${String(v).replace(/"/g,'""')}"`).join(','));
+
+  const bom = '﻿';
+  const csv = bom + [headers.join(','), ...rows].join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `risk_register_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('ส่งออก CSV เรียบร้อย', 'success');
+}
+
+// ────────────────────────────────────────────────
+// INIT
+// ────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async () => {
+  $('f-date').value = new Date().toISOString().split('T')[0];
+  showStep(1);
+  await detectMode();
+});
+</script>
+</body>
+</html>
